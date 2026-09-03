@@ -66,6 +66,11 @@
               </div>
               <p class="help">Choose one output PGN file for merged, filtered, or cleaned games. Leave it blank to keep the result in the run log.</p>
 
+              <label class="check-control validation-control">
+                <input id="validation-only" type="checkbox" />
+                <span>Check PGN errors only (does not create an output file)</span>
+              </label>
+
               <div class="field-row output-path-row">
                 <div class="field grow">
                   <label for="output-path">Output file <span class="optional">optional</span></label>
@@ -104,14 +109,6 @@
                 <p class="field-note">Use this instead of a single output file. Files are named <code>1.pgn</code>, <code>2.pgn</code>, and so on in the chosen folder.</p>
               </fieldset>
 
-              <fieldset class="subsection">
-                <legend>Validation</legend>
-                <label class="check-control">
-                  <input id="validation-only" type="checkbox" />
-                  <span>Validate input only and report PGN errors</span>
-                </label>
-                <p class="field-note">Validation does not write output; errors appear in the run log.</p>
-              </fieldset>
             </section>
 
             <section class="panel" aria-labelledby="filters-heading">

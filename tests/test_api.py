@@ -59,3 +59,25 @@ def test_game_count_rejects_a_missing_input_file(tmp_path: Path) -> None:
 
     assert response.status_code == 400
     assert "does not exist" in response.json()["detail"]
+
+
+def test_validation_mode_is_not_saved_for_the_next_startup(tmp_path: Path) -> None:
+    paths = get_app_paths(root_dir=PROJECT_ROOT, data_dir=tmp_path / "data")
+    app = create_app(paths=paths)
+    validation_form = {
+        "input_files": [str(SAMPLE_GAMES)],
+        "validation_only": True,
+        "formatting": {},
+    }
+
+    with TestClient(app) as client:
+        preview = client.post("/api/command/preview", json={"form": validation_form})
+        assert preview.status_code == 200
+        assert "-r" in preview.json()["argv"]
+
+        run = client.post("/api/runs", json={"form": validation_form})
+        assert run.status_code == 201
+
+        settings = client.get("/api/settings")
+        assert settings.status_code == 200
+        assert settings.json()["form"]["validation_only"] is False

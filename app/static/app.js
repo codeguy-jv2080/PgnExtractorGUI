@@ -65,7 +65,7 @@
       if (savedTheme && !state.themeChangedByUser) applyTheme(savedTheme);
       const savedForm = extractSavedForm(settings.value);
       if (savedForm) {
-        applyForm(savedForm);
+        applyForm(savedForm, { restoreValidation: false });
         showNotice("Restored locally saved settings.", "success", 2800);
       }
     }
@@ -1052,7 +1052,7 @@
     return candidates.find((candidate) => candidate && typeof candidate === "object") || null;
   }
 
-  function applyForm(saved) {
+  function applyForm(saved, { restoreValidation = true } = {}) {
     const form = saved.form && typeof saved.form === "object" ? saved.form : saved;
     resetFormFields();
     const sources = form.input_files || form.sources || form.inputPaths || form.input_paths || [];
@@ -1065,7 +1065,9 @@
     setCheckboxIfPresent("#overwrite-output", form.overwrite_output ?? form.overwriteOutput);
     setValueIfPresent("#split-games", form.split_games ?? form.splitGames ?? form.games_per_file);
     setValueIfPresent("#split-output-dir", form.split_output_dir ?? form.splitOutputDir);
-    setCheckboxIfPresent("#validation-only", form.validation_only ?? form.validationOnly);
+    if (restoreValidation) {
+      setCheckboxIfPresent("#validation-only", form.validation_only ?? form.validationOnly);
+    }
 
     const filters = form.game_filters || form.filters || {};
     setValueIfPresent("#filter-player", filters.player ?? form.player);

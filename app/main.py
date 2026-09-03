@@ -232,8 +232,9 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(error)) from error
         except RunError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-        # The settings persist only the form state, never input PGN contents.
-        services.store.set("last_form", payload["form"])
+        # Validation is a one-run action.  Do not silently restore it as the
+        # next startup's mode, where it could suppress an intended output file.
+        services.store.set("last_form", _form_for_saved_settings(payload["form"]))
         return job.as_dict()
 
     @app.get("/api/runs/{job_id}")
@@ -297,6 +298,14 @@ def _build_plan(services: AppServices, payload: dict[str, Any]) -> CommandPlan:
         return build_command(form, binary=binary, eco_file=services.paths.eco_file)
     except (CommandBuildError, RuntimeError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def _form_for_saved_settings(form: dict[str, Any]) -> dict[str, Any]:
+    """Return a reusable form state without carrying forward check-only mode."""
+
+    saved = dict(form)
+    saved["validation_only"] = False
+    return saved
 
 
 def _string(value: Any) -> str:

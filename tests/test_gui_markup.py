@@ -21,6 +21,8 @@ def test_approved_interface_cleanup_is_present() -> None:
     assert "<footer" not in html
     assert ">Start at Game<" in html
     assert ">End with Game<" in html
+    assert "Check PGN errors only (does not create an output file)" in html
+    assert html.index('id="validation-only"') < html.index('id="output-path"')
     assert html.index("run-controls-panel") < html.index("run-panel")
     assert 'id="count-games"' in html
     assert 'id="count-games" class="secondary" type="button"' in html
@@ -29,4 +31,5 @@ def test_approved_interface_cleanup_is_present() -> None:
     assert "needsOverwriteConfirmation" not in script
     assert 'request("/api/game-count"' in script
     assert "--suppressmatched" not in script
+    assert "applyForm(savedForm, { restoreValidation: false })" in script
     assert "#007BFF" in styles

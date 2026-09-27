@@ -7,6 +7,7 @@ name = "pgn-extractor-gui"
 version = "0.1.0"
 description = "A local Windows GUI frontend for pgn-extract."
 readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
 requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 3 - Alpha",

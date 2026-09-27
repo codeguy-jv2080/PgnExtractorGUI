@@ -343,6 +343,18 @@ class SettingsStore:
             result = connection.execute("DELETE FROM presets WHERE id = ?", (identifier,))
         return result.rowcount > 0
 
+    def clear_presets(self) -> int:
+        """Delete every saved preset, leaving settings and run history intact.
+
+        This deliberately affects only the ``presets`` table.  It stores no
+        PGN file contents and never reads, writes, or removes source/output
+        files on disk.
+        """
+
+        with self.database.transaction() as connection:
+            result = connection.execute("DELETE FROM presets")
+        return max(0, result.rowcount)
+
     # -- Bounded history --------------------------------------------------
 
     def record_history(

@@ -19,8 +19,8 @@
       </div>
       <div class="header-actions">
         <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="true" aria-label="Switch to light theme">
-          <span id="theme-toggle-icon" class="theme-toggle-icon" aria-hidden="true">☾</span>
-          <span id="theme-toggle-label">Dark theme</span>
+          <span id="theme-toggle-icon" class="theme-toggle-icon" aria-hidden="true">☀</span>
+          <span id="theme-toggle-label">Light theme</span>
         </button>
       </div>
     </header>
@@ -29,6 +29,9 @@
       <section id="app-notice" class="notice hidden" role="status" aria-live="polite"></section>
 
       <form id="job-form" novalidate>
+        <div class="form-toolbar">
+          <button id="reset-form" class="secondary" type="button">Reset to Defaults</button>
+        </div>
         <div class="layout">
           <div class="configuration-column">
             <section class="panel source-panel" aria-labelledby="sources-heading">
@@ -42,7 +45,7 @@
                   <span id="source-count" class="count-badge" aria-live="polite">0 files</span>
                 </div>
               </div>
-              <p class="help">Choose one or more PGN files. When more than one file is selected, they are merged in the order shown below.</p>
+              <p class="help">Choose one or more PGN files. When more than one file is selected, they are merged in the selected order.</p>
 
               <div class="source-entry">
                 <label class="sr-only" for="source-path">PGN file path</label>
@@ -52,9 +55,12 @@
               </div>
               <p class="field-note">You can paste a path, or use Browse when the desktop bridge is available.</p>
 
-              <ul id="source-list" class="source-list" aria-label="Selected PGN source files">
-                <li class="empty-state">No input files selected yet.</li>
-              </ul>
+              <details id="source-list-details" class="source-list-details" hidden>
+                <summary>Selected files</summary>
+                <ul id="source-list" class="source-list" aria-label="Selected PGN source files">
+                  <li class="empty-state">No input files selected yet.</li>
+                </ul>
+              </details>
             </section>
 
             <section class="panel" aria-labelledby="output-heading">
@@ -278,6 +284,9 @@
               </div>
               <div id="preset-list" class="preset-list" aria-live="polite">
                 <p class="empty-state">No saved presets.</p>
+              </div>
+              <div class="preset-actions">
+                <button id="clear-presets" class="danger secondary" type="button" disabled>Clear All Presets</button>
               </div>
             </section>
 

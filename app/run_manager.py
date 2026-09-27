@@ -15,6 +15,7 @@ from typing import Any
 from uuid import uuid4
 
 from .command_builder import CommandPlan
+from .input_file_list import write_input_file_list
 from .paths import AppPaths
 
 MAX_CAPTURE_BYTES = 2 * 1024 * 1024
@@ -386,6 +387,9 @@ class RunManager:
                 criteria_path.write_text("\n".join(plan.tag_criteria) + "\n", encoding="utf-8")
                 materialised = materialised.replace("__PGN_EXTRACT_GUI_TAGS__", str(criteria_path))
             argv.append(materialised)
+        if plan.input_files:
+            input_file_list = write_input_file_list(work_dir, plan.input_files)
+            argv.extend(["-f", str(input_file_list)])
         return argv, staged_outputs
 
     def _commit_outputs(
@@ -622,7 +626,7 @@ class RunManager:
             diagnostics = f"{diagnostics}\n{job.error}".strip()
         try:
             self._history_recorder(
-                command=[str(job.plan.binary), *job.plan.argv],
+                command=[str(job.plan.binary), *job.plan.preview_argv],
                 input_paths=[str(path) for path in job.plan.input_files],
                 output_path=(str(job.plan.outputs[0].destination) if job.plan.outputs else None),
                 status=job.status,

@@ -23,10 +23,13 @@
     presets: [],
     latestPreview: null,
     currentRunId: null,
+    runStarting: false,
     pollTimer: null,
     pollFailures: 0,
     noticeTimer: null,
     themeChangedByUser: false,
+    formEdited: false,
+    presetOperation: false,
   };
 
   class ApiError extends Error {
@@ -43,6 +46,8 @@
   async function init() {
     bindEvents();
     applyTheme(readStoredTheme() || preferredTheme());
+    syncResetButton();
+    syncPresetControls();
     syncOutputModeControls();
     renderSources();
     renderPresets();
@@ -64,7 +69,7 @@
       const savedTheme = extractSavedTheme(settings.value);
       if (savedTheme && !state.themeChangedByUser) applyTheme(savedTheme);
       const savedForm = extractSavedForm(settings.value);
-      if (savedForm) {
+      if (savedForm && !state.formEdited) {
         applyForm(savedForm, { restoreValidation: false });
         showNotice("Restored locally saved settings.", "success", 2800);
       }
@@ -103,6 +108,7 @@
     $("#browse-output").addEventListener("click", chooseOutputFile);
     $("#browse-split-output").addEventListener("click", chooseSplitOutputDirectory);
     $("#theme-toggle").addEventListener("click", toggleTheme);
+    $("#reset-form").addEventListener("click", resetToDefaults);
 
     $("#split-games").addEventListener("input", syncOutputModeControls);
     $("#validation-only").addEventListener("change", syncOutputModeControls);
@@ -115,17 +121,17 @@
       state.sources.splice(index, 1);
       clearGameCount();
       renderSources();
-      markPreviewStale();
+      markFormChanged();
     });
 
     $("#append-output").addEventListener("change", (event) => {
       if (event.target.checked) $("#overwrite-output").checked = false;
-      markPreviewStale();
+      markFormChanged();
     });
 
     $("#overwrite-output").addEventListener("change", (event) => {
       if (event.target.checked) $("#append-output").checked = false;
-      markPreviewStale();
+      markFormChanged();
     });
 
     document.querySelectorAll("[data-disclosure]").forEach((button) => {
@@ -139,6 +145,7 @@
 
     $("#cancel-run").addEventListener("click", cancelCurrentRun);
     $("#save-preset").addEventListener("click", savePreset);
+    $("#clear-presets").addEventListener("click", clearAllPresets);
     $("#preset-name").addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -147,24 +154,47 @@
     });
 
     $("#preset-list").addEventListener("click", (event) => {
-      const button = event.target.closest(".preset-load");
+      if (state.presetOperation) return;
+      const button = event.target.closest(".preset-load, .preset-delete");
       if (!button) return;
-      const index = Number(button.dataset.index);
-      if (!Number.isInteger(index) || !state.presets[index]) return;
-      const preset = state.presets[index];
-      const form = preset.form || preset.configuration || preset.data || preset.options;
-      if (!form || typeof form !== "object") {
-        showNotice("That preset does not contain usable form settings.", "error");
+      const presetId = Number(button.dataset.presetId);
+      if (!Number.isInteger(presetId) || presetId < 1) return;
+      const preset = state.presets.find((candidate) => Number(candidate.id) === presetId);
+      if (!preset) return;
+      if (button.classList.contains("preset-delete")) {
+        deletePreset(preset, button);
         return;
       }
-      applyForm(form);
-      markPreviewStale();
-      showNotice(`Loaded preset “${preset.name || "Unnamed preset"}”.`, "success", 3000);
+      loadPreset(preset);
     });
 
-    $("#job-form").addEventListener("input", markPreviewStale);
-    $("#job-form").addEventListener("change", markPreviewStale);
+    $("#job-form").addEventListener("input", markFormChanged);
+    $("#job-form").addEventListener("change", markFormChanged);
     window.addEventListener("beforeunload", stopPolling);
+  }
+
+  async function resetToDefaults() {
+    if (state.runStarting || state.currentRunId) return;
+
+    resetFormFields();
+    clearGameCount();
+    renderSources();
+    markFormChanged();
+    resetInactiveRunFeedback();
+    $("#preset-name").value = "";
+
+    try {
+      await request("/api/settings", {
+        method: "POST",
+        body: { form: collectForm() },
+      });
+      showNotice("Reset form to defaults.", "success", 3200);
+    } catch (error) {
+      showNotice(
+        `Reset form to defaults, but could not save the defaults: ${messageFromError(error)}`,
+        "error",
+      );
+    }
   }
 
   function syncOutputModeControls() {
@@ -179,6 +209,30 @@
       $(selector).disabled = validationOnly || !splitting;
     });
     $("#split-games").disabled = validationOnly;
+  }
+
+  function syncResetButton() {
+    $("#reset-form").disabled = state.runStarting || Boolean(state.currentRunId);
+  }
+
+  function resetInactiveRunFeedback() {
+    if (state.currentRunId) return;
+
+    setRunStatus("idle");
+    $("#run-meta").textContent = "No run yet.";
+    $("#run-outputs").replaceChildren();
+    $("#run-outputs").classList.add("hidden");
+    $("#command-preview").textContent = "No command run yet.";
+    $("#run-stdout").textContent = "No run output yet.";
+    $("#run-stderr").textContent = "No errors yet.";
+    renderMessageList("#command-errors", []);
+    renderMessageList("#command-warnings", []);
+  }
+
+  function markFormChanged(event) {
+    if (event && event.target && event.target.id === "preset-name") return;
+    state.formEdited = true;
+    markPreviewStale();
   }
 
   function normalizeTheme(value) {
@@ -216,8 +270,8 @@
     const toggle = $("#theme-toggle");
     toggle.setAttribute("aria-pressed", String(isDark));
     toggle.setAttribute("aria-label", `Switch to ${isDark ? "light" : "dark"} theme`);
-    $("#theme-toggle-icon").textContent = isDark ? "☾" : "☀";
-    $("#theme-toggle-label").textContent = isDark ? "Dark theme" : "Light theme";
+    $("#theme-toggle-icon").textContent = isDark ? "☀" : "☾";
+    $("#theme-toggle-label").textContent = isDark ? "Light theme" : "Dark theme";
   }
 
   function toggleTheme() {
@@ -380,7 +434,7 @@
     if (added) {
       clearGameCount();
       renderSources();
-      markPreviewStale();
+      markFormChanged();
     }
     if (!added && duplicates) showNotice("That source file is already in the list.", "error", 3200);
     return added;
@@ -392,6 +446,7 @@
 
   function renderSources() {
     const list = $("#source-list");
+    const listDetails = $("#source-list-details");
     const count = state.sources.length;
     const countText = `${count} ${count === 1 ? "file" : "files"}`;
     const gameCountText = state.gameCount === null
@@ -402,12 +457,16 @@
     list.replaceChildren();
 
     if (!count) {
+      listDetails.hidden = true;
+      listDetails.open = false;
       const empty = document.createElement("li");
       empty.className = "empty-state";
       empty.textContent = "No input files selected yet.";
       list.append(empty);
       return;
     }
+
+    listDetails.hidden = false;
 
     const template = $("#source-item-template");
     state.sources.forEach((path, index) => {
@@ -504,7 +563,7 @@
       const paths = pathsFromPicker(selected);
       if (paths.length) {
         $("#output-path").value = paths[0];
-        markPreviewStale();
+        markFormChanged();
       }
     } catch (error) {
       showNotice(`Could not open the save dialog: ${messageFromError(error)}`, "error");
@@ -518,7 +577,7 @@
       if (!paths.length) return;
       const folder = paths[0].replace(/[\\/]+$/, "");
       $("#output-path").value = `${folder}\\extracted.pgn`;
-      markPreviewStale();
+      markFormChanged();
       showNotice("Selected a folder and used the default file name extracted.pgn. You can edit the name.", "success", 4600);
     } catch (error) {
       $("#output-path").focus();
@@ -539,7 +598,7 @@
       const paths = pathsFromPicker(selected);
       if (paths.length) {
         $("#split-output-dir").value = paths[0];
-        markPreviewStale();
+        markFormChanged();
       }
     } catch (error) {
       showNotice(`Could not choose a split-output folder: ${messageFromError(error)}`, "error");
@@ -847,11 +906,13 @@
   }
 
   async function runCommand() {
-    if (state.currentRunId) {
+    if (state.currentRunId || state.runStarting) {
       showNotice("A run is already active. Cancel it or wait for it to finish.", "error");
       return;
     }
 
+    state.runStarting = true;
+    syncResetButton();
     const runButton = $("#run-command");
     runButton.disabled = true;
     runButton.textContent = "Checking…";
@@ -887,6 +948,8 @@
       $("#run-meta").textContent = `Could not start the run: ${messageFromError(error)}`;
       showNotice(`Could not start pgn-extract: ${messageFromError(error)}`, "error");
     } finally {
+      state.runStarting = false;
+      syncResetButton();
       if (!state.currentRunId) {
         runButton.disabled = false;
         runButton.textContent = "Run pgn-extract";
@@ -933,6 +996,7 @@
   function finishRun() {
     stopPolling();
     state.currentRunId = null;
+    syncResetButton();
     $("#cancel-run").disabled = true;
     $("#run-command").disabled = false;
     $("#run-command").textContent = "Run pgn-extract";
@@ -1124,6 +1188,7 @@
 
   function resetFormFields() {
     state.sources = [];
+    $("#source-list-details").open = false;
     $("#source-path").value = "";
     [
       "#output-path",
@@ -1240,6 +1305,28 @@
     };
   }
 
+  function syncPresetControls() {
+    const busy = state.presetOperation;
+    $("#preset-name").disabled = busy;
+    $("#save-preset").disabled = busy;
+    $("#clear-presets").disabled = busy || state.presets.length === 0;
+    document.querySelectorAll(".preset-load, .preset-delete").forEach((button) => {
+      button.disabled = busy;
+    });
+  }
+
+  function beginPresetOperation() {
+    if (state.presetOperation) return false;
+    state.presetOperation = true;
+    syncPresetControls();
+    return true;
+  }
+
+  function endPresetOperation() {
+    state.presetOperation = false;
+    syncPresetControls();
+  }
+
   function renderPresets() {
     const container = $("#preset-list");
     container.replaceChildren();
@@ -1248,10 +1335,11 @@
       empty.className = "empty-state";
       empty.textContent = "No saved presets.";
       container.append(empty);
+      syncPresetControls();
       return;
     }
 
-    state.presets.forEach((preset, index) => {
+    state.presets.forEach((preset) => {
       const item = document.createElement("div");
       item.className = "preset-item";
       const name = document.createElement("span");
@@ -1261,12 +1349,111 @@
       const load = document.createElement("button");
       load.className = "secondary preset-load";
       load.type = "button";
-      load.dataset.index = String(index);
+      load.dataset.presetId = String(preset.id);
       load.textContent = "Load";
       load.setAttribute("aria-label", `Load preset ${preset.name}`);
-      item.append(name, load);
+      const actions = document.createElement("div");
+      actions.className = "preset-item-actions";
+      const remove = document.createElement("button");
+      remove.className = "danger secondary preset-delete";
+      remove.type = "button";
+      remove.dataset.presetId = String(preset.id);
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", `Delete preset ${preset.name}`);
+      actions.append(load, remove);
+      item.append(name, actions);
       container.append(item);
     });
+    syncPresetControls();
+  }
+
+  async function refreshPresets() {
+    const data = await request("/api/presets");
+    const presets = normalizePresets(data);
+    state.presets = presets;
+    renderPresets();
+  }
+
+  function loadPreset(preset) {
+    if (!beginPresetOperation()) return;
+    try {
+      const form = preset.form || preset.configuration || preset.data || preset.options;
+      if (!form || typeof form !== "object") {
+        showNotice("That preset does not contain usable form settings.", "error");
+        return;
+      }
+      applyForm(form);
+      markFormChanged();
+      showNotice(`Loaded preset “${preset.name || "Unnamed preset"}”.`, "success", 3000);
+    } finally {
+      endPresetOperation();
+    }
+  }
+
+  async function deletePreset(preset, button) {
+    const presetId = Number(preset && preset.id);
+    if (!Number.isInteger(presetId) || presetId < 1) {
+      showNotice("That preset cannot be deleted because it has no valid saved ID.", "error");
+      return;
+    }
+    if (!window.confirm(`Delete preset “${preset.name}”?`)) return;
+    if (!beginPresetOperation()) return;
+
+    const idleText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Deleting…";
+    try {
+      await request(`/api/presets/${encodeURIComponent(presetId)}`, { method: "DELETE" });
+      try {
+        await refreshPresets();
+      } catch (error) {
+        showNotice(
+          `Deleted preset “${preset.name}”, but could not refresh the preset list: ${messageFromError(error)}`,
+          "error",
+        );
+        return;
+      }
+      showNotice(`Deleted preset “${preset.name}”.`, "success", 3200);
+    } catch (error) {
+      showNotice(`Could not delete preset “${preset.name}”: ${messageFromError(error)}`, "error");
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = idleText;
+      }
+      endPresetOperation();
+    }
+  }
+
+  async function clearAllPresets() {
+    if (!state.presets.length) return;
+    if (!window.confirm("Delete all saved presets? This cannot be undone.")) return;
+    if (!beginPresetOperation()) return;
+
+    const button = $("#clear-presets");
+    const idleText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Clearing…";
+    try {
+      await request("/api/presets", { method: "DELETE" });
+      try {
+        await refreshPresets();
+      } catch (error) {
+        showNotice(
+          `Cleared saved presets, but could not refresh the preset list: ${messageFromError(error)}`,
+          "error",
+        );
+        return;
+      }
+      showNotice("Cleared all saved presets.", "success", 3200);
+    } catch (error) {
+      showNotice(`Could not clear saved presets: ${messageFromError(error)}`, "error");
+    } finally {
+      if (button.isConnected) {
+        button.textContent = idleText;
+      }
+      endPresetOperation();
+    }
   }
 
   async function savePreset() {
@@ -1277,19 +1464,19 @@
       showNotice("Enter a name before saving a preset.", "error");
       return;
     }
+    if (!beginPresetOperation()) return;
 
     setButtonBusy("#save-preset", true, "Saving…");
     try {
       await request("/api/presets", { method: "POST", body: { name, form: collectForm() } });
       input.value = "";
-      const data = await request("/api/presets");
-      state.presets = normalizePresets(data);
-      renderPresets();
+      await refreshPresets();
       showNotice(`Saved preset “${name}”.`, "success", 3200);
     } catch (error) {
       showNotice(`Could not save the preset: ${messageFromError(error)}`, "error");
     } finally {
       setButtonBusy("#save-preset", false, "Save");
+      endPresetOperation();
     }
   }
 

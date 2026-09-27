@@ -9,6 +9,8 @@ from pathlib import Path
 from subprocess import list2cmdline
 from typing import Any
 
+from .input_file_list import INPUT_FILE_LIST_NAME
+
 
 class CommandBuildError(ValueError):
     """Raised when a GUI request cannot become a safe command."""
@@ -37,14 +39,26 @@ class CommandPlan:
     unsafe_argument_file: bool = False
 
     @property
+    def preview_argv(self) -> list[str]:
+        """Return a readable argv preview without expanding every input path."""
+
+        argv = list(self.argv)
+        if self.input_files:
+            # The runner writes this app-owned file in a per-run folder before
+            # starting pgn-extract.  Its stable name makes the preview useful
+            # without exposing an implementation marker or a giant command.
+            argv.extend(["-f", INPUT_FILE_LIST_NAME])
+        return argv
+
+    @property
     def display_command(self) -> str:
         """A Windows-quotable preview only; this is never executed in a shell."""
 
-        return list2cmdline([str(self.binary), *self.argv])
+        return list2cmdline([str(self.binary), *self.preview_argv])
 
     def to_preview(self) -> dict[str, Any]:
         return {
-            "argv": [str(self.binary), *self.argv],
+            "argv": [str(self.binary), *self.preview_argv],
             "display": self.display_command,
             "warnings": self.warnings,
             "outputs": [
@@ -465,7 +479,6 @@ def build_command(
         label = "append to" if generated_mode == "append" else "replace files in"
         warnings.append(f"Split output will {label} {generated_directory}.")
 
-    argv.extend(str(path) for path in input_files)
     return CommandPlan(
         binary=binary,
         argv=argv,

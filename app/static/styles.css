@@ -320,6 +320,12 @@ strong {
   margin: 0 auto 2rem;
 }
 
+.form-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 0.7rem;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1.58fr) minmax(330px, 0.92fr);
@@ -486,9 +492,36 @@ button.danger:hover:not(:disabled) {
 .preset-list {
   display: grid;
   gap: 0.45rem;
-  margin: 0.82rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+.source-list-details {
+  margin: 0.82rem 0 0;
+}
+
+.source-list-details summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+
+.source-list-details summary:hover {
+  color: var(--text);
+}
+
+.source-list {
+  max-height: 20rem;
+  margin: 0.46rem 0 0;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  scrollbar-gutter: stable;
+}
+
+.preset-list {
+  margin: 0.82rem 0 0;
 }
 
 .source-item {
@@ -707,6 +740,24 @@ fieldset.subsection legend {
   font-size: 0.74rem;
 }
 
+.preset-item-actions,
+.preset-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.preset-delete,
+.preset-actions button {
+  padding: 0.3rem 0.45rem;
+  font-size: 0.74rem;
+}
+
+.preset-actions {
+  margin-top: 0.65rem;
+}
+
 .empty-state {
   margin: 0;
   color: var(--faint);
@@ -908,6 +959,7 @@ fieldset.subsection legend {
   }
 
   .preset-save,
+  .preset-actions,
   .run-actions {
     align-items: stretch;
     flex-direction: column;

@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.command_builder import CommandBuildError, build_command
+from app.input_file_list import INPUT_FILE_LIST_NAME
 
 
 def _files(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
@@ -60,6 +61,10 @@ def test_builds_a_structured_command_and_uses_staged_output_marker(tmp_path: Pat
     assert "__PGN_EXTRACT_GUI_OUTPUT_0__" in plan.argv
     assert plan.outputs[0].destination == output.absolute()
     assert plan.tag_criteria == ['Event "Candidates"', 'White "Fischer"']
+    assert str(source.absolute()) not in plan.argv
+    assert plan.preview_argv[-2:] == ["-f", INPUT_FILE_LIST_NAME]
+    assert str(source.absolute()) not in plan.display_command
+    assert plan.to_preview()["argv"][-2:] == ["-f", INPUT_FILE_LIST_NAME]
 
 
 @pytest.mark.parametrize("tokens", [["--output", "other.pgn"], ["-aother.pgn"], ["--append=out.pgn"]])
@@ -136,7 +141,9 @@ def test_builds_requested_filter_cleanup_split_and_validation_options(tmp_path: 
         'Elo >= "2400"',
         'Elo <= "2800"',
     ]
-    assert plan.argv[-2:] == [str(source.absolute()), str(second_source.absolute())]
+    assert str(source.absolute()) not in plan.argv
+    assert str(second_source.absolute()) not in plan.argv
+    assert plan.preview_argv[-2:] == ["-f", INPUT_FILE_LIST_NAME]
 
 
 @pytest.mark.parametrize("selected_games", ["1:4,4:8", "4:1", "1,,3", "1-3", "1:", ":3"])
@@ -177,4 +184,5 @@ def test_validation_only_does_not_accept_output_or_split_files(tmp_path: Path) -
         binary=binary,
         eco_file=eco,
     )
-    assert plan.argv == ["-r", str(source.absolute())]
+    assert plan.argv == ["-r"]
+    assert plan.preview_argv == ["-r", "-f", INPUT_FILE_LIST_NAME]

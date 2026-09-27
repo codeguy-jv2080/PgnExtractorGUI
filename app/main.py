@@ -181,6 +181,16 @@ def create_app(
             "updated_at": record.updated_at,
         }
 
+    @app.delete("/api/presets")
+    def clear_presets() -> dict[str, int]:
+        """Remove saved presets only, returning how many were deleted."""
+
+        try:
+            deleted = services.store.clear_presets()
+        except StoreError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return {"deleted": deleted}
+
     @app.delete("/api/presets/{preset_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_preset(preset_id: int) -> Response:
         try:

@@ -88,7 +88,10 @@ The output is:
     dist\PgnExtractorGUI\PgnExtractorGUI.exe
 
 The build is a one-directory package containing the FastAPI/pywebview application,
-the pgn-extract v26-06 backend, and its bundled ECO/GPL resources. It deliberately
+the pgn-extract v26-06 backend, and its bundled ECO/GPL resources.
+
+The packaged Windows executable is not code-signed. Windows SmartScreen or another
+reputation-based security prompt may therefore appear on first launch. It deliberately
 fails if the local binary, application files, or build dependencies are missing. It
 never fetches binaries, dependencies, or source code itself. Rebuilding replaces
 generated project build and dist folders but does not alter SQLite user data in
@@ -116,3 +119,9 @@ The package configuration also supports:
 See THIRD_PARTY_NOTICES.md. In particular, anyone distributing a package that
 contains pgn-extract must meet its upstream GPL-3.0-or-later obligations, including
 providing the applicable license and corresponding source as required.
+
+## License
+
+PgnExtractorGUI is licensed under GPL-3.0-or-later. See `LICENSE` and
+`THIRD_PARTY_NOTICES.md`. The bundled pgn-extract backend and other third-party
+components retain their own applicable notices and license terms.

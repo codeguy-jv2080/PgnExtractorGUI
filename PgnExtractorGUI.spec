@@ -14,8 +14,17 @@ entry_point = project_root / "launcher.py"
 static_dir = project_root / "app" / "static"
 resources_dir = project_root / "resources"
 pgn_extract_binary = project_root / "bin" / "pgn-extract.exe"
+project_license = project_root / "LICENSE"
+third_party_notices = project_root / "THIRD_PARTY_NOTICES.md"
 
-required_paths = (entry_point, static_dir, resources_dir, pgn_extract_binary)
+required_paths = (
+    entry_point,
+    static_dir,
+    resources_dir,
+    pgn_extract_binary,
+    project_license,
+    third_party_notices,
+)
 missing_paths = [str(path.relative_to(project_root)) for path in required_paths if not path.exists()]
 if missing_paths:
     raise SystemExit(
@@ -28,6 +37,8 @@ datas = [
     (str(static_dir), "app/static"),
     (str(resources_dir), "resources"),
     (str(pgn_extract_binary), "bin"),
+    (str(project_license), "."),
+    (str(third_party_notices), "."),
 ]
 datas += collect_data_files("webview")
 

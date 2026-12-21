@@ -28,7 +28,7 @@ jobs:
           git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/jv2080-group/PgnExtractorGUI.git"
           git fetch gitlab '+refs/heads/main:refs/remotes/gitlab/main'
           git checkout main
-          git merge --no-edit --allow-unrelated-histories gitlab/main
+          git merge -s ours --no-edit --allow-unrelated-histories gitlab/main
           git push origin HEAD:main
           git push gitlab HEAD:main
           git push gitlab --tags

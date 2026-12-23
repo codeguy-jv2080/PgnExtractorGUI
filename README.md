@@ -21,6 +21,9 @@ setup is required.
 The repository's **Code > Download ZIP** and release **Source code** links contain
 the source project. Use the Windows app download above to run the packaged program.
 
+For instructions on selecting files, filtering, splitting, and reading results, see
+the [User Manual](USER_MANUAL.md).
+
 ## Architecture
 
 - A Python FastAPI backend serves the local application UI and runs the bundled

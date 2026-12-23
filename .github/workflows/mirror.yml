@@ -6,19 +6,29 @@ on:
     branches:
       - '**'
 
+permissions:
+  contents: write
+
 jobs:
   mirror:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Push to GitLab
-        run: |
-          git remote add gitlab https://oauth2:${GITLAB_TOKEN}@gitlab.com/jv2080-group/PgnExtractorGUI.git
-          git push --force gitlab --all
-          git push --force gitlab --tags
+      - name: Synchronize with GitLab
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/jv2080-group/PgnExtractorGUI.git"
+          git fetch gitlab '+refs/heads/main:refs/remotes/gitlab/main'
+          git checkout main
+          git merge -s ours --no-edit --allow-unrelated-histories gitlab/main
+          git push origin HEAD:main
+          git push gitlab HEAD:main
+          git push gitlab --tags

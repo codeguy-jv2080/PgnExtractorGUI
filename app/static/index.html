@@ -307,14 +307,18 @@
               </div>
 
               <div id="run-meta" class="run-meta" aria-live="polite">No run yet.</div>
-              <div id="run-outputs" class="run-outputs hidden"></div>
+              <div id="run-match-count" class="run-meta hidden" aria-live="polite"></div>
+              <details id="run-outputs-details" class="log-details hidden">
+                <summary id="run-outputs-summary">Output files (0)</summary>
+                <div id="run-outputs" class="run-outputs"></div>
+              </details>
               <div id="command-errors" class="message-list errors hidden" aria-live="assertive"></div>
               <div id="command-warnings" class="message-list warnings hidden" aria-live="polite"></div>
-              <details id="command-details" class="log-details" open>
+              <details id="command-details" class="log-details">
                 <summary>Command used</summary>
                 <pre id="command-preview" class="run-log command-preview">No command run yet.</pre>
               </details>
-              <details id="stdout-details" class="log-details" open>
+              <details id="stdout-details" class="log-details">
                 <summary>Standard output</summary>
                 <pre id="run-stdout" class="run-log">No run output yet.</pre>
               </details>

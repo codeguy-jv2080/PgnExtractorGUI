@@ -220,8 +220,11 @@
 
     setRunStatus("idle");
     $("#run-meta").textContent = "No run yet.";
+    $("#run-match-count").textContent = "";
+    $("#run-match-count").classList.add("hidden");
     $("#run-outputs").replaceChildren();
-    $("#run-outputs").classList.add("hidden");
+    $("#run-outputs-details").classList.add("hidden");
+    $("#run-outputs-details").open = false;
     $("#command-preview").textContent = "No command run yet.";
     $("#run-stdout").textContent = "No run output yet.";
     $("#run-stderr").textContent = "No errors yet.";
@@ -938,10 +941,13 @@
       runButton.textContent = "Run active";
       $("#cancel-run").disabled = false;
       $("#run-meta").textContent = `Run ${id} started. Waiting for pgn-extract…`;
+      $("#run-match-count").textContent = "";
+      $("#run-match-count").classList.add("hidden");
       $("#run-stdout").textContent = "Waiting for output…";
       $("#run-stderr").textContent = "No errors reported yet.";
       $("#run-outputs").replaceChildren();
-      $("#run-outputs").classList.add("hidden");
+      $("#run-outputs-details").classList.add("hidden");
+      $("#run-outputs-details").open = false;
       startPolling(state.currentRunId);
     } catch (error) {
       setRunStatus("failed");
@@ -1020,6 +1026,16 @@
       $("#run-stderr").textContent = job.stderr || "(No standard error.)";
     }
 
+    const countElement = $("#run-match-count");
+    const summary = isTerminalStatus(status) && !job.stderr_truncated
+      ? String(job.stderr || "").match(/(?:^|[\r\n])(\d+) games? matched out of (\d+)\./)
+      : null;
+    countElement.textContent = summary
+      ? `Games matched: ${Number(summary[1]).toLocaleString()} of ${Number(summary[2]).toLocaleString()}`
+      : "";
+    countElement.classList.toggle("no-matches", Boolean(summary && Number(summary[1]) === 0));
+    countElement.classList.toggle("hidden", !summary);
+
     if (job.display_command) {
       $("#command-preview").textContent = job.display_command;
     }
@@ -1037,7 +1053,7 @@
     const values = Array.isArray(outputs) ? outputs : outputs ? [outputs] : [];
     container.replaceChildren();
     if (!values.length) {
-      container.classList.add("hidden");
+      $("#run-outputs-details").classList.add("hidden");
       return;
     }
 
@@ -1050,7 +1066,9 @@
       item.textContent = path;
       container.append(item);
     });
-    container.classList.toggle("hidden", !container.childElementCount);
+    const count = container.childElementCount;
+    $("#run-outputs-summary").textContent = `Output files (${count})`;
+    $("#run-outputs-details").classList.toggle("hidden", !count);
   }
 
   function normalizeStatus(status) {
